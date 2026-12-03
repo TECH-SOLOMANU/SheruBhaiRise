@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Play Sheru Bhai: Jungle Rise</title>
+  <meta name="description" content="Play Sheru Bhai: Jungle Rise — 2D top-down open-world lion RPG in your browser.">
+  <meta name="theme-color" content="#0b1912">
+  <link rel="icon" href="assets/og-cover.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sheru Bhai: Jungle Rise">
+  <meta property="og:description" content="Explore the Golden Jungle, defeat Vikram's gang, and unlock the Sky Dragon!">
+  <meta property="og:image" content="assets/og-cover.svg">
+
+  <link rel="stylesheet" href="css/game.css">
+
+  <!-- Google AdSense -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3565928503823449" crossorigin="anonymous"></script>
+
+  <!-- Phaser 3 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js" defer></script>
+  <script src="js/assets.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/save.js" defer></script>
+  <script src="js/missions.js" defer></script>
+  <script src="js/controls.js" defer></script>
+  <script src="js/entities.js" defer></script>
+  <script src="js/game.js" defer></script>
+</head>
+<body>
+  <!-- Active Gameplay Stage -->
+  <main id="game-stage" class="game-stage">
+    <div id="phaser-container" aria-label="Sheru Bhai Jungle Rise game canvas"></div>
+
+    <!-- Top HUD Overlay -->
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-card">
+          <div class="stats-row">
+            <div class="bar-group">
+              <div class="bar-label">
+                <span>SHERU HP</span>
+                <span id="hud-hp-text">100 / 100</span>
+              </div>
+              <div class="bar-track" aria-label="Health">
+                <div id="hud-hp-fill" class="bar-fill bar-hp" style="width: 100%;"></div>
+              </div>
+              <div class="bar-label">
+                <span>STAMINA</span>
+                <span id="hud-dash-text">READY</span>
+              </div>
+              <div class="bar-track" aria-label="Stamina">
+                <div id="hud-stamina-fill" class="bar-fill bar-stamina" style="width: 100%;"></div>
+              </div>
+            </div>
+            <div class="currency-pills">
+              <span class="pill" title="Meat">🥩 <span id="hud-meat">0</span></span>
+              <span class="pill" title="Gems">💎 <span id="hud-gems">0</span></span>
+              <span id="hud-roar-pill" class="pill pill-roar" title="Roar / Dragon Fireball (Q)">🦁 ROAR READY</span>
+            </div>
+          </div>
+          <div id="hud-combo" class="combo-badge" hidden>🔥 2x COMBO!</div>
+        </div>
+
+        <div class="hud-card mission-tracker" aria-live="polite">
+          <span id="hud-mission-title" class="mission-title">Mission 1: Pride's Feast</span>
+          <span id="hud-mission-obj" class="mission-obj">Collect Meat: 0 / 6</span>
+          <span id="hud-zone-name" class="zone-badge">Zone: Home Den</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-buttons">
+          <button id="btn-hud-dragon" class="hud-btn" type="button" hidden title="Mount / Dismount Sky Dragon (R)">🐉 Fly</button>
+          <button id="btn-mute" class="hud-btn" type="button" aria-pressed="false" title="Mute / Unmute Sound (M)">🔊 Sound</button>
+          <button id="btn-toggle-touch" class="hud-btn" type="button" title="Show/Hide On-Screen Controls">🎮 Pad</button>
+          <button id="btn-pause" class="hud-btn" type="button" title="Pause Game (P)">⏸ Pause</button>
+        </div>
+        <div class="hud-card minimap-wrap">
+          <canvas id="minimap-canvas" width="120" height="86" aria-label="Jungle Mini-map"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-hud" class="boss-bar-wrap hud-card" hidden>
+      <div class="bar-label">
+        <span id="boss-name-text">RAGHAV</span>
+        <span id="boss-hp-text">340 / 340</span>
+      </div>
+      <div class="bar-track">
+        <div id="boss-hp-fill" class="bar-fill bar-hp" style="width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- Context Interact Prompt -->
+    <div id="interact-toast" class="interact-toast" hidden>Press F or ACT</div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls" data-visible="false">
+      <div id="joystick-zone" class="joystick-zone" aria-label="Movement joystick">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+      <div class="action-pad">
+        <button id="btn-touch-dragon" class="touch-btn touch-btn-dragon" type="button" hidden>FLY</button>
+        <button id="btn-touch-interact" class="touch-btn" type="button">ACT</button>
+        <button id="btn-touch-roar" class="touch-btn touch-btn-roar" type="button">ROAR</button>
+        <button id="btn-touch-sprint" class="touch-btn" type="button" aria-pressed="false">RUN</button>
+        <button id="btn-touch-dash" class="touch-btn touch-btn-dash" type="button">DASH</button>
+        <button id="btn-touch-claw" class="touch-btn touch-btn-claw" type="button">CLAW</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Dedicated Game Over Section (Strictly separate from canvas & controls, shown only on defeat) -->
+  <section id="gameover-section" class="gameover-screen" hidden aria-labelledby="gameover-title">
+    <div class="gameover-card">
+      <h1 id="gameover-title">Sheru Has Fallen!</h1>
+      <p id="gameover-summary">Vikram's pack overwhelmed Sheru on Mission 1.</p>
+      <div class="gameover-actions">
+        <button id="btn-watch-ad-revive" class="dlg-btn dlg-btn-emerald" type="button">
+          ▶ Watch Ad to Revive
+        </button>
+        <button id="btn-retry-mission" class="dlg-btn dlg-btn-primary" type="button">
+          Retry Mission
+        </button>
+        <a class="dlg-btn" href="index.html">Main Menu</a>
+      </div>
+      <p id="revive-status" class="revive-status" role="status" aria-live="polite"></p>
+    </div>
+
+    <!-- Game Over AdSense Unit (Never shown during active gameplay) -->
+    <section class="ad-gameover-section" aria-label="Advertisement">
+      <span class="ad-label">Advertisement</span>
+      <!-- Sheru Game Over -->
+      <ins id="gameover-ad-unit"
+           class="adsbygoogle"
+           style="display:block"
+           data-ad-client="ca-pub-3565928503823449"
+           data-ad-slot="5044368028"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </section>
+  </section>
+
+  <!-- Narrator & Mission Briefing Dialog -->
+  <dialog id="narrator-dialog" class="game-dialog" aria-labelledby="narrator-title">
+    <div class="dialog-header">
+      <h2 id="narrator-title">Old Narrator</h2>
+    </div>
+    <p id="narrator-story"></p>
+    <div style="background: rgba(251, 191, 36, 0.12); border-left: 3px solid #fbbf24; padding: 0.65rem 0.85rem; border-radius: 0.4rem; margin-block: 0.75rem;">
+      <strong id="amma-speaker" style="color: #fde68a;">Amma:</strong>
+      <p id="amma-brief" style="margin: 0.35rem 0 0;"></p>
+    </div>
+    <div class="dialog-actions">
+      <button id="btn-narrator-continue" class="dlg-btn dlg-btn-primary" type="button">Begin Mission</button>
+    </div>
+  </dialog>
+
+  <!-- Meera's Upgrade Shop Dialog -->
+  <dialog id="shop-dialog" class="game-dialog" aria-labelledby="shop-title">
+    <div class="dialog-header">
+      <h2 id="shop-title">Meera's Upgrade Camp</h2>
+      <button id="btn-shop-close" class="dlg-btn" type="button">Close</button>
+    </div>
+    <p id="shop-wallet" style="margin-top: 0; color: #fde68a; font-weight: 700;">Wallet: 🥩 0 · 💎 0</p>
+    <div id="shop-items" class="shop-list"></div>
+  </dialog>
+
+  <!-- Mission Complete / Victory Dialog -->
+  <dialog id="mission-dialog" class="game-dialog" aria-labelledby="mission-dlg-title">
+    <div class="dialog-header">
+      <h2 id="mission-dlg-title">Mission Complete!</h2>
+    </div>
+    <p id="mission-dlg-body"></p>
+    <div class="dialog-actions">
+      <button id="btn-mission-next" class="dlg-btn dlg-btn-primary" type="button">Continue</button>
+      <a class="dlg-btn" href="index.html">Main Menu</a>
+    </div>
+  </dialog>
+
+  <!-- Pause Menu Dialog -->
+  <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
+    <div class="dialog-header">
+      <h2 id="pause-title">Game Paused</h2>
+    </div>
+    <p>Progress is automatically saved to your browser.</p>
+    <div class="dialog-actions">
+      <button id="btn-resume-game" class="dlg-btn dlg-btn-primary" type="button">Resume</button>
+      <button id="btn-pause-shop" class="dlg-btn dlg-btn-emerald" type="button">Meera's Shop</button>
+      <button id="btn-pause-restart" class="dlg-btn" type="button">Restart Mission</button>
+      <a class="dlg-btn" href="index.html">Main Menu</a>
+    </div>
+  </dialog>
+</body>
+</html>
+
